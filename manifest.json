@@ -1,0 +1,62 @@
+{
+  "manifest_version": "0.3",
+  "name": "calendar-mcp",
+  "display_name": "Calendar.app",
+  "version": "1.0.0",
+  "description": "List, search, and manage calendar events via macOS Calendar.app",
+  "long_description": "Bridges Claude to Calendar.app on macOS. Read operations (list calendars, list events, search, get event) query Calendar's SQLite database directly for fast structured access across all configured accounts (iCloud, Google, Exchange, etc.) — including correct expansion of recurring event occurrences via the OccurrenceCache. Write operations (create, update, delete) go through AppleScript automation so Calendar.app stays the single source of truth and syncs changes to all connected accounts. Requires Full Disk Access (to read Calendar.sqlitedb) and Automation access to Calendar.app.",
+  "author": {
+    "name": "Paul Templin Ashford",
+    "url": "https://github.com/p-l-ta"
+  },
+  "privacy_policies": [
+    "https://github.com/p-l-ta/calendar-mcp#privacy-policy"
+  ],
+  "tools": [
+    {
+      "name": "list_calendars",
+      "description": "List all Calendar.app calendars with name, color, account, and UUID."
+    },
+    {
+      "name": "list_events",
+      "description": "List calendar events in a date range, including correct recurring-event occurrences."
+    },
+    {
+      "name": "get_event",
+      "description": "Get full details of a single event by UUID, including attendees."
+    },
+    {
+      "name": "search_events",
+      "description": "Search events by text across title, description, and location."
+    },
+    {
+      "name": "create_event",
+      "description": "Create a new calendar event via Calendar.app."
+    },
+    {
+      "name": "update_event",
+      "description": "Update properties of an existing event identified by UUID."
+    },
+    {
+      "name": "delete_event",
+      "description": "Permanently delete an event identified by UUID via Calendar.app."
+    }
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/server.js"]
+    }
+  },
+  "keywords": ["calendar", "events", "macos", "applescript", "ical"],
+  "license": "MIT",
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": ["darwin"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}
