@@ -1,7 +1,7 @@
 {
   "name": "@p-l-ta/calendar-mcp",
   "mcpName": "io.github.p-l-ta/calendar-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server exposing Calendar.app to Claude and other MCP hosts",
   "type": "module",
   "bin": {

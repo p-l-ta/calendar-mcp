@@ -35,10 +35,24 @@ export async function runAppleScript(opts: RunAppleScriptOptions): Promise<strin
   const scriptPath = path.join(dir, "script.applescript");
   try {
     await writeFile(scriptPath, wrapped, "utf8");
-    const { stdout } = await execFileP("osascript", [scriptPath, ...argValues], {
-      timeout: timeoutMs,
-      maxBuffer: 10 * 1024 * 1024,
-    });
+    let stdout: string;
+    try {
+      ({ stdout } = await execFileP("osascript", [scriptPath, ...argValues], {
+        timeout: timeoutMs,
+        maxBuffer: 10 * 1024 * 1024,
+      }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/-1743\b/.test(msg) || msg.toLowerCase().includes("not authorized to send apple events")) {
+        throw new Error(
+          "Calendar.app AppleScript access is not authorized. " +
+          "Grant Automation → Calendar permission to the app running your MCP host " +
+          "(e.g. Claude Desktop) in System Settings → Privacy & Security → Automation, " +
+          "then restart the MCP host.",
+        );
+      }
+      throw err;
+    }
     return stdout.trimEnd();
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});

@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "calendar-mcp",
   "display_name": "Calendar.app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "List, search, and manage calendar events via macOS Calendar.app",
   "long_description": "Bridges Claude to Calendar.app on macOS. Read operations (list calendars, list events, search, get event) query Calendar's SQLite database directly for fast structured access across all configured accounts (iCloud, Google, Exchange, etc.) — including correct expansion of recurring event occurrences via the OccurrenceCache. Write operations (create, update, delete) go through AppleScript automation so Calendar.app stays the single source of truth and syncs changes to all connected accounts. Requires Full Disk Access (to read Calendar.sqlitedb) and Automation access to Calendar.app.",
   "author": {

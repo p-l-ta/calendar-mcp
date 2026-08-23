@@ -2,6 +2,57 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { runAppleScript, isoToDateArgs, asDateConstruction } from "../lib/applescript.js";
 
+const DAY = z.enum(["MO", "TU", "WE", "TH", "FR", "SA", "SU"]);
+
+const recurrenceSchema = z.object({
+  frequency: z.enum(["daily", "weekly", "monthly", "yearly"]).describe(
+    "How often the event repeats.",
+  ),
+  interval: z.number().int().min(1).default(1).describe(
+    "Repeat every N frequency units. Default 1 (e.g. interval 2 with frequency 'weekly' = every other week).",
+  ),
+  days_of_week: z.array(DAY).optional().describe(
+    "For weekly: which days to repeat on (e.g. ['MO','WE','FR'] for MWF). " +
+    "For monthly with week_of_month: the single day of the week (e.g. ['MO'] for 'first Monday').",
+  ),
+  week_of_month: z.number().int().min(-1).max(5).optional().describe(
+    "For monthly recurrence by position: 1=first, 2=second, 3=third, 4=fourth, -1=last. " +
+    "Requires exactly one entry in days_of_week (e.g. week_of_month=1, days_of_week=['MO'] = first Monday of each month).",
+  ),
+  end_date: z.string().optional().describe(
+    "Stop recurring on or before this date (ISO 8601). Mutually exclusive with count.",
+  ),
+  count: z.number().int().min(1).optional().describe(
+    "Stop after this many total occurrences (including the first). Mutually exclusive with end_date.",
+  ),
+}).describe("Recurrence rule. Omit for a one-time event.");
+
+type RecurrenceInput = z.infer<typeof recurrenceSchema>;
+
+export function buildRRule(r: RecurrenceInput): string {
+  const parts: string[] = [`FREQ=${r.frequency.toUpperCase()}`];
+
+  if (r.interval > 1) parts.push(`INTERVAL=${r.interval}`);
+
+  if (r.days_of_week?.length) {
+    if (r.week_of_month !== undefined && r.days_of_week.length === 1) {
+      parts.push(`BYDAY=${r.week_of_month}${r.days_of_week[0]}`);
+    } else {
+      parts.push(`BYDAY=${r.days_of_week.join(",")}`);
+    }
+  }
+
+  if (r.end_date) {
+    // RRULE UNTIL must be in UTC: YYYYMMDDTHHMMSSZ
+    const until = new Date(r.end_date).toISOString().replace(/[-:.]/g, "").slice(0, 15) + "Z";
+    parts.push(`UNTIL=${until}`);
+  } else if (r.count) {
+    parts.push(`COUNT=${r.count}`);
+  }
+
+  return parts.join(";");
+}
+
 const schema = {
   summary: z.string().describe("Event title."),
   start: z.string().describe("ISO 8601 start datetime, e.g. '2026-05-10T09:00:00'."),
@@ -15,17 +66,19 @@ const schema = {
   all_day: z.boolean().default(false).describe(
     "True for an all-day event. When true, start/end times are ignored — only the dates are used.",
   ),
+  recurrence: recurrenceSchema.optional(),
 };
 
 export function register(server: McpServer): void {
   server.tool(
     "create_event",
-    "Create a new event in Calendar.app. Goes through AppleScript so Calendar.app syncs the new event to all connected accounts. Returns the uid of the created event.",
+    "Create a new event in Calendar.app. Goes through AppleScript so Calendar.app syncs the new event to all connected accounts. Returns the uid of the created event. Supports recurring events via the recurrence field.",
     schema,
     { title: "Create Event", readOnlyHint: false, destructiveHint: false },
-    async ({ summary, start, end, calendar, description, location, url, all_day }) => {
+    async ({ summary, start, end, calendar, description, location, url, all_day, recurrence }) => {
       const startArgs = isoToDateArgs("start", start);
       const endArgs = isoToDateArgs("end", end);
+      const rrule = recurrence ? buildRRule(recurrence) : "";
 
       const script = `
   tell application "Calendar"
@@ -51,6 +104,9 @@ export function register(server: McpServer): void {
     if theUrl is not "" then
       set url of newEvent to theUrl
     end if
+    if theRRule is not "" then
+      set recurrence of newEvent to theRRule
+    end if
     return uid of newEvent
   end tell
       `;
@@ -63,6 +119,7 @@ export function register(server: McpServer): void {
           theDescription: description ?? "",
           theLocation: location ?? "",
           theUrl: url ?? "",
+          theRRule: rrule,
           ...startArgs,
           ...endArgs,
         },
@@ -74,7 +131,7 @@ export function register(server: McpServer): void {
       }
 
       return {
-        content: [{ type: "text", text: JSON.stringify({ uid: result, summary, calendar }, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify({ uid: result, summary, calendar, recurrence: rrule || null }, null, 2) }],
       };
     },
   );
